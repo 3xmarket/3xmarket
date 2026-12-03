@@ -4,3 +4,4 @@ dist/
 .env
 .env.*
 !.env.example
+ADMIN_SETUP.md
