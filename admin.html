@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11100e">
+  <link rel="icon" type="image/png" href="Favicon.png">
+  <title>Administration | 3X Market</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="admin.css">
+  <script src="admin.js" defer></script>
+</head>
+<body data-page="admin">
+  <header class="admin-header">
+    <a class="brand-lockup" href="index.html" aria-label="3X Market – startside">
+      <img class="brand-logo" src="pictures/3X-logo.png" alt="">
+    </a>
+    <a class="admin-back-link" href="index.html">Tilbage til butikken</a>
+  </header>
+
+  <main class="admin-main">
+    <section class="admin-heading">
+      <div>
+        <p class="eyebrow">3X MARKET · ADMIN</p>
+        <h1>Kontrolpanel</h1>
+        <p>Support, butikstal og produktkatalog samlet ét sted.</p>
+      </div>
+    </section>
+
+    <div class="admin-tabs" role="tablist" aria-label="Administration">
+      <button id="support-tab" class="admin-tab" type="button" role="tab"
+        aria-selected="true" aria-controls="support-panel" tabindex="0">Support</button>
+      <button id="analytics-tab" class="admin-tab" type="button" role="tab"
+        aria-selected="false" aria-controls="analytics-panel" tabindex="-1">Analytics</button>
+      <button id="products-tab" class="admin-tab" type="button" role="tab"
+        aria-selected="false" aria-controls="products-panel" tabindex="-1">Produkter</button>
+    </div>
+
+    <section id="support-panel" class="tab-panel" role="tabpanel"
+      aria-labelledby="support-tab" tabindex="0">
+      <div class="support-placeholder">
+        <span class="support-icon" aria-hidden="true">✦</span>
+        <p class="eyebrow">PÅ VEJ</p>
+        <h2>Supportcenter</h2>
+        <p>Her samler vi supporthenvendelser og kundeopfølgning, når supportsiden er klar.</p>
+      </div>
+    </section>
+
+    <section id="analytics-panel" class="tab-panel" role="tabpanel"
+      aria-labelledby="analytics-tab" tabindex="0" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">BUTIK OG CLOUDFLARE</p>
+          <h2>Analytics</h2>
+          <p class="section-description">Forbrug sammenholdes kun med en grænse, når den kan bekræftes.</p>
+        </div>
+        <div class="analytics-controls">
+          <label for="metrics-month">Måned</label>
+          <input id="metrics-month" type="month">
+          <button id="reload-metrics" class="button button-secondary" type="button">Opdatér</button>
+        </div>
+      </div>
+
+      <p id="analytics-status" class="admin-status" role="status" hidden></p>
+
+      <div class="metrics-section">
+        <h3>Butik</h3>
+        <div class="metrics-grid">
+          <article class="metric-card">
+            <span class="metric-label">Unikke besøgende</span>
+            <strong id="visitors-value" class="metric-value">—</strong>
+            <p id="visitors-note" class="metric-note">Afventer data …</p>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">Købere</span>
+            <strong id="buyers-value" class="metric-value">—</strong>
+            <p id="buyers-note" class="metric-note">Afventer betalingsintegration.</p>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">Betalte ordrer</span>
+            <strong id="orders-value" class="metric-value">—</strong>
+            <p id="orders-note" class="metric-note">Afventer betalingsintegration.</p>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">Omsætning</span>
+            <strong id="revenue-value" class="metric-value">—</strong>
+            <p id="revenue-note" class="metric-note">Afventer betalingsintegration.</p>
+          </article>
+          <article class="metric-card">
+            <span class="metric-label">Estimeret fortjeneste</span>
+            <strong id="profit-value" class="metric-value">—</strong>
+            <p id="profit-note" class="metric-note">18 kr. pr. solgt produkt, når betalinger kan verificeres.</p>
+          </article>
+        </div>
+      </div>
+
+      <div class="metrics-section">
+        <h3>Cloudflare-forbrug</h3>
+        <div class="metrics-grid">
+          <article class="metric-card metric-card-usage">
+            <span class="metric-label">R2 · lagerplads (Standard)</span>
+            <strong id="r2-storage-value" class="metric-value">—</strong>
+            <progress id="r2-storage-progress" max="100" value="0" aria-label="R2-lagerforbrug" hidden></progress>
+            <p id="r2-storage-note" class="metric-note">Afventer data …</p>
+          </article>
+          <article class="metric-card metric-card-usage">
+            <span class="metric-label">R2 · Class A-forespørgsler</span>
+            <strong id="r2-class-a-value" class="metric-value">—</strong>
+            <progress id="r2-class-a-progress" max="100" value="0" aria-label="R2 Class A-forbrug" hidden></progress>
+            <p id="r2-class-a-note" class="metric-note">Afventer data …</p>
+          </article>
+          <article class="metric-card metric-card-usage">
+            <span class="metric-label">R2 · Class B-forespørgsler</span>
+            <strong id="r2-class-b-value" class="metric-value">—</strong>
+            <progress id="r2-class-b-progress" max="100" value="0" aria-label="R2 Class B-forbrug" hidden></progress>
+            <p id="r2-class-b-note" class="metric-note">Afventer data …</p>
+          </article>
+          <article class="metric-card metric-card-usage">
+            <span class="metric-label">Workers · kald denne måned</span>
+            <strong id="workers-value" class="metric-value">—</strong>
+            <p id="workers-note" class="metric-note">Afventer data …</p>
+            <progress id="workers-progress" max="100" value="0" aria-label="Workers dagligt forbrug" hidden></progress>
+          </article>
+          <article class="metric-card metric-card-usage">
+            <span class="metric-label">Pages · deployments denne måned</span>
+            <strong id="pages-value" class="metric-value">—</strong>
+            <p id="pages-note" class="metric-note">Afventer data …</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="products-panel" class="tab-panel" role="tabpanel"
+      aria-labelledby="products-tab" tabindex="0" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">KATALOG</p>
+          <h2>Produkter</h2>
+          <p class="section-description">Redigér produkter, eller skjul og slet dem fra kataloget.</p>
+        </div>
+        <button id="new-product" class="button button-primary" type="button">Tilføj produkt</button>
+      </div>
+
+      <div id="product-editor-panel" class="admin-panel product-editor" hidden>
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">PRODUKTOPLYSNINGER</p>
+            <h3 id="editor-title">Nyt produkt</h3>
+          </div>
+          <button id="cancel-edit" class="icon-button" type="button" aria-label="Luk produktformular">×</button>
+        </div>
+        <p id="form-status" class="admin-status" role="status" hidden></p>
+        <form id="product-form">
+          <div class="form-grid">
+            <label>
+              Produkt-ID
+              <input id="product-slug" name="slug" required maxlength="100"
+                pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*">
+              <span class="field-help">Stabilt ID til links og ordre. Kan ikke ændres efter oprettelse.</span>
+            </label>
+            <label>
+              Titel
+              <input id="product-name" name="name" required maxlength="160">
+            </label>
+            <label>
+              Kategori
+              <select id="product-category" name="category" required>
+                <option value="Streaming">Streaming</option>
+                <option value="Andet">Andet</option>
+              </select>
+            </label>
+            <label>
+              Købspris (DKK)
+              <input id="product-price" name="price" type="number" min="0.01" step="0.01" required>
+            </label>
+            <label>
+              Overstreget førpris (DKK)
+              <input id="product-compare-price" name="compareAtPrice" type="number" min="0.01" step="0.01">
+            </label>
+            <label class="image-field">
+              Produktbillede (JPEG, PNG eller WebP · maks. 5 MB)
+              <input id="product-image" name="image" type="file" accept="image/jpeg,image/png,image/webp">
+            </label>
+          </div>
+          <label>
+            Beskrivelse
+            <textarea id="product-description" name="description" rows="4" maxlength="5000"></textarea>
+          </label>
+          <div class="details-editor">
+            <div class="details-heading">
+              <div>
+                <h4>Produktdetaljer</h4>
+                <p class="field-help">Valgfri tekstafsnit og links, der vises på produktsiden.</p>
+              </div>
+              <button id="add-detail" class="button button-secondary" type="button">Tilføj detalje</button>
+            </div>
+            <div id="product-details" class="details-list"></div>
+          </div>
+          <img id="image-preview" class="image-preview" alt="Forhåndsvisning af produktfoto" hidden>
+          <label class="active-toggle">
+            <input id="product-active" name="active" type="checkbox" checked>
+            <span>Vis produktet i butikken</span>
+          </label>
+          <div class="form-actions">
+            <button id="save-product" class="button button-primary" type="submit">Opret produkt</button>
+          </div>
+        </form>
+      </div>
+
+      <section class="admin-panel product-list-panel" aria-labelledby="product-list-title">
+        <div class="panel-heading product-list-heading">
+          <div>
+            <p class="eyebrow">KATALOGOVERSIGT</p>
+            <h3 id="product-list-title">Alle produkter</h3>
+          </div>
+          <div class="list-controls">
+            <label class="visually-hidden" for="product-search">Søg efter produkt</label>
+            <input id="product-search" type="search" placeholder="Søg produkter …">
+            <button id="reload-products" class="icon-button" type="button"
+              aria-label="Genindlæs produkter" title="Genindlæs">↻</button>
+          </div>
+        </div>
+        <p id="list-status" class="admin-status" role="status" hidden></p>
+        <div id="product-list" class="admin-product-list"></div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

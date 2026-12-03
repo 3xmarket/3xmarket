@@ -1,0 +1,13 @@
+name = "3x-market"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "3x-market"
+database_id = "2ea5c4b7-3e8e-405e-b952-4342ed40ddce"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "PRODUCT_IMAGES"
+bucket_name = "3x-market-product-images"
