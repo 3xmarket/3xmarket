@@ -36,6 +36,25 @@ test("product validation rejects unsupported gaming inventory and invalid price 
   }), InputError);
 });
 
+test("product validation accepts existing static image paths containing spaces", () => {
+  const product = validateProductInput({
+    slug: "youtube-premium",
+    name: "YouTube Premium",
+    category: "Streaming",
+    price: 20,
+    imageKey: "pictures/Yt Premium.jpg"
+  });
+
+  assert.equal(product.imageKey, "pictures/Yt Premium.jpg");
+  assert.throws(() => validateProductInput({
+    slug: "new-item",
+    name: "New item",
+    category: "Andet",
+    price: 20,
+    imageKey: "new uploaded image.webp"
+  }), InputError);
+});
+
 test("product responses preserve uploaded image URLs and structured details", () => {
   const product = serializeProduct({
     slug: "item",

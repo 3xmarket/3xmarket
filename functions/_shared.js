@@ -195,8 +195,12 @@ export function validateProductInput(input) {
   }
 
   const imageKey = typeof input.imageKey === "string" ? input.imageKey.trim() : "";
+  const isLegacyImagePath = imageKey.startsWith("pictures/")
+    && /^[A-Za-z0-9._/ -]+$/.test(imageKey);
   if (imageKey.length > 200
-    || (imageKey && (!/^[A-Za-z0-9._/-]+$/.test(imageKey) || imageKey.includes("..")))) {
+    || (imageKey
+      && ((!/^[A-Za-z0-9._/-]+$/.test(imageKey) && !isLegacyImagePath)
+        || imageKey.includes("..")))) {
     throw new InputError("Product photo reference is invalid.");
   }
 
