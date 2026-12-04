@@ -110,46 +110,6 @@
   display: none;
 }
 
-.support-placeholder {
-  min-height: 390px;
-  padding: 48px 24px;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: radial-gradient(ellipse at 50% 0, rgb(227 164 61 / 10%), transparent 58%),
-    linear-gradient(145deg, var(--surface-raised), var(--surface) 72%);
-  text-align: center;
-}
-
-.support-placeholder .eyebrow {
-  margin-top: 20px;
-}
-
-.support-placeholder h2 {
-  margin: 0;
-}
-
-.support-placeholder > p:last-child {
-  max-width: 520px;
-  margin-bottom: 0;
-  color: var(--muted);
-  line-height: 1.65;
-}
-
-.support-icon {
-  width: 62px;
-  height: 62px;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgb(227 164 61 / 35%);
-  border-radius: 18px;
-  background: rgb(227 164 61 / 10%);
-  color: var(--gold);
-  font-size: 1.7rem;
-}
-
 .section-heading {
   margin-bottom: 24px;
 }
