@@ -306,7 +306,7 @@ function renderMetrics(metrics) {
     "visitors-note",
     visitors,
     (value) => formatCount(value.count),
-    () => "Cloudflares månedlige unikke IP-adresser – et estimat, ikke unikke personer."
+    () => "Cloudflares zone-estimat for unikke IP-adresser; kan inkludere interne forespørgsler og er ikke unikke personer."
   );
   setMetric(
     "buyers-value",

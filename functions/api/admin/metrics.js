@@ -7,7 +7,7 @@ const visitorQuery = `query MonthlyVisitors($zoneTag: string!, $start: Date!, $e
     zones(filter: { zoneTag: $zoneTag }) {
       httpRequests1dGroups(
         limit: 1
-        filter: { date_geq: $start, date_leq: $end, requestSource: "eyeball" }
+        filter: { date_geq: $start, date_leq: $end }
       ) {
         uniq { uniques }
       }

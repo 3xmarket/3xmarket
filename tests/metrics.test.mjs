@@ -43,7 +43,8 @@ test("monthly visitor metrics remain explicit until the payment integration exis
     const body = JSON.parse(options.body);
     assert.match(body.query, /uniq \{ uniques \}/);
     assert.match(body.query, /httpRequests1dGroups/);
-    assert.match(body.query, /date_geq: \$start, date_leq: \$end, requestSource: "eyeball"/);
+    assert.match(body.query, /date_geq: \$start, date_leq: \$end/);
+    assert.doesNotMatch(body.query, /requestSource/);
     assert.equal(body.variables.start, `${month}-01`);
     assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(body.variables.end));
     assert.ok(body.variables.end >= body.variables.start);
