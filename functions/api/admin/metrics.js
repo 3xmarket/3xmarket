@@ -5,9 +5,9 @@ const profitPerItemMinor = 1_800;
 const visitorQuery = `query MonthlyVisitors($zoneTag: string!, $start: Time!, $end: Time!) {
   viewer {
     zones(filter: { zoneTag: $zoneTag }) {
-      httpRequests1mGroups(
+      httpRequestsAdaptiveGroups(
         limit: 1
-        filter: { datetime_geq: $start, datetime_lt: $end }
+        filter: { datetime_geq: $start, datetime_lt: $end, requestSource: "eyeball" }
       ) {
         uniq { uniques }
       }
@@ -68,7 +68,7 @@ async function loadVisitors(dates, env) {
     start: dates.start,
     end: dates.visitorsEnd
   }, env.CLOUDFLARE_API_TOKEN);
-  const groups = data?.viewer?.zones?.[0]?.httpRequests1mGroups;
+  const groups = data?.viewer?.zones?.[0]?.httpRequestsAdaptiveGroups;
   if (!Array.isArray(groups) || groups.length > 1) {
     throw new Error("Cloudflare returned an unexpected visitor report.");
   }

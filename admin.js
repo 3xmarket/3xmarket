@@ -232,10 +232,10 @@ function openNewProduct() {
   document.querySelector("#product-slug").readOnly = false;
   document.querySelector("#product-active").checked = true;
   document.querySelector("#editor-title").textContent = "Nyt produkt";
-  document.querySelector("#save-product").textContent = "Opret produkt";
+  newProductButton.textContent = "Upload produkt";
+  document.querySelector("#save-product").textContent = "Upload produkt";
   showStatus(formStatus, "");
   editorPanel.hidden = false;
-  newProductButton.hidden = true;
   form.scrollIntoView({ behavior: "smooth", block: "start" });
   document.querySelector("#product-slug").focus({ preventScroll: true });
 }
@@ -249,7 +249,7 @@ function closeEditor() {
   clearPreviewUrl();
   updateImagePreview("");
   editorPanel.hidden = true;
-  newProductButton.hidden = false;
+  newProductButton.textContent = "Tilføj produkt";
   showStatus(formStatus, "");
 }
 
@@ -271,10 +271,10 @@ function editProduct(product) {
   clearPreviewUrl();
   updateImagePreview(product.icon || "");
   document.querySelector("#editor-title").textContent = "Redigér produkt";
+  newProductButton.textContent = "Gem ændringer";
   document.querySelector("#save-product").textContent = "Gem ændringer";
   showStatus(formStatus, "");
   editorPanel.hidden = false;
-  newProductButton.hidden = true;
   form.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -370,6 +370,7 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const saveButton = document.querySelector("#save-product");
   saveButton.disabled = true;
+  newProductButton.disabled = true;
   showStatus(formStatus, "Gemmer …");
 
   try {
@@ -415,6 +416,7 @@ form.addEventListener("submit", async (event) => {
     showStatus(formStatus, error.message, true);
   } finally {
     saveButton.disabled = false;
+    newProductButton.disabled = false;
   }
 });
 
@@ -485,7 +487,13 @@ imageInput.addEventListener("change", () => {
   }
 });
 
-document.querySelector("#new-product").addEventListener("click", openNewProduct);
+newProductButton.addEventListener("click", () => {
+  if (editorPanel.hidden) {
+    openNewProduct();
+  } else {
+    form.requestSubmit(document.querySelector("#save-product"));
+  }
+});
 document.querySelector("#cancel-edit").addEventListener("click", closeEditor);
 document.querySelector("#reload-products").addEventListener("click", loadProducts);
 document.querySelector("#reload-metrics").addEventListener("click", loadMetrics);
