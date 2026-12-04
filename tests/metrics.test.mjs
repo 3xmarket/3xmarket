@@ -34,7 +34,8 @@ function graphqlResult(requestBody) {
 }
 
 test("monthly visitor metrics remain explicit until the payment integration exists", async () => {
-  const month = previousCalendarMonth();
+  const month = currentCalendarMonth();
+  const requestStartedAt = Date.now();
   const request = authorizedRequest(
     `https://shop.example/api/admin/metrics?month=${month}`
   );
@@ -45,6 +46,8 @@ test("monthly visitor metrics remain explicit until the payment integration exis
     assert.match(body.query, /httpRequests1mGroups/);
     assert.match(body.query, /datetime_geq: \$start, datetime_lt: \$end/);
     assert.equal(body.variables.start, `${month}-01T00:00:00.000Z`);
+    assert.ok(Date.parse(body.variables.end) <= Date.now());
+    assert.ok(Date.parse(body.variables.end) >= requestStartedAt);
     return new Response(JSON.stringify(graphqlResult(body)));
   }, () => onRequestGet({
     request,

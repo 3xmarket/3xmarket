@@ -25,12 +25,11 @@ function selectedMonth(request) {
   if (year < 2000) return null;
   const start = `${month}-01T00:00:00.000Z`;
   const end = new Date(Date.UTC(year, monthNumber, 1));
-  const endOfMonth = end.getTime() - 1;
   return {
     month,
     start,
     endExclusive: end.toISOString(),
-    end: new Date(Math.min(endOfMonth, Date.now())).toISOString()
+    visitorsEnd: new Date(Math.min(end.getTime(), Date.now())).toISOString()
   };
 }
 
@@ -67,7 +66,7 @@ async function loadVisitors(dates, env) {
   const data = await postGraphql(visitorQuery, {
     zoneTag: env.CLOUDFLARE_ZONE_ID,
     start: dates.start,
-    end: dates.endExclusive
+    end: dates.visitorsEnd
   }, env.CLOUDFLARE_API_TOKEN);
   const groups = data?.viewer?.zones?.[0]?.httpRequests1mGroups;
   if (!Array.isArray(groups) || groups.length > 1) {
