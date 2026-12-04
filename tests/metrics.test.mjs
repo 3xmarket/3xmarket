@@ -30,44 +30,6 @@ function graphqlResult(requestBody) {
       }
     };
   }
-  if (requestBody.query.includes("R2Usage")) {
-    return {
-      data: {
-        viewer: {
-          accounts: [{
-            r2StorageAdaptiveGroups: [{
-              max: {
-                objectCount: 8,
-                uploadCount: 0,
-                payloadSize: 1_000_000_000,
-                metadataSize: 20_000_000
-              },
-              dimensions: { datetime: `${currentCalendarMonth()}-03T00:00:00Z` }
-            }],
-            r2OperationsAdaptiveGroups: [
-              { sum: { requests: 45 }, dimensions: { actionType: "ListObjects" } },
-              { sum: { requests: 250 }, dimensions: { actionType: "GetObject" } },
-              { sum: { requests: 2 }, dimensions: { actionType: "DeleteObject" } }
-            ]
-          }]
-        }
-      }
-    };
-  }
-  if (requestBody.query.includes("MonthlyWorkerUsage")) {
-    return {
-      data: {
-        viewer: {
-          accounts: [{
-            workersInvocationsAdaptive: [
-              { sum: { requests: 7 }, dimensions: { datetime: `${currentCalendarMonth()}-01T10:00:00Z` } },
-              { sum: { requests: 11 }, dimensions: { datetime: `${currentCalendarMonth()}-02T10:00:00Z` } }
-            ]
-          }]
-        }
-      }
-    };
-  }
   throw new Error("Unexpected GraphQL query.");
 }
 
@@ -95,46 +57,8 @@ test("monthly visitor metrics remain explicit until the payment integration exis
 
   assert.equal(response.status, 200);
   assert.equal(result.month, month);
+  assert.deepEqual(Object.keys(result), ["month", "visitors", "sales"]);
   assert.equal(result.visitors.count, 18);
-  assert.equal(result.sales.available, false);
-});
-
-test("current month reports R2 storage, operations, Workers peak day and Pages deployments", async () => {
-  const month = currentCalendarMonth();
-  const request = authorizedRequest(
-    `https://shop.example/api/admin/metrics?month=${month}`
-  );
-  const response = await withAccessFetch(async (input, options) => {
-    const url = new URL(input);
-    if (url.hostname === "api.cloudflare.com" && url.pathname.endsWith("/graphql")) {
-      return new Response(JSON.stringify(graphqlResult(JSON.parse(options.body))));
-    }
-    if (url.pathname.endsWith("/pages/projects/shop/deployments")) {
-      return new Response(JSON.stringify({
-        result: [{ created_on: `${month}-02T12:00:00.000Z` }]
-      }));
-    }
-    throw new Error(`Unexpected outgoing request: ${url}`);
-  }, () => onRequestGet({
-    request,
-    env: accessEnvironment({
-      CLOUDFLARE_API_TOKEN: "test-token",
-      CLOUDFLARE_ACCOUNT_ID: "account-id",
-      CLOUDFLARE_ZONE_ID: "zone-id",
-      CLOUDFLARE_WORKER_SCRIPT_NAME: "shop",
-      CLOUDFLARE_PAGES_PROJECT_NAME: "shop"
-    })
-  }));
-  const result = await response.json();
-
-  assert.equal(response.status, 200);
-  assert.equal(result.r2.storage.bytes, 1_020_000_000);
-  assert.equal(result.r2.storage.objectCount, 8);
-  assert.equal(result.r2.operations.classARequests, 45);
-  assert.equal(result.r2.operations.classBRequests, 250);
-  assert.equal(result.workers.totalRequests, 18);
-  assert.equal(result.workers.peakDailyRequests, 11);
-  assert.equal(result.pages.deployments, 1);
   assert.equal(result.sales.available, false);
 });
 
@@ -189,10 +113,8 @@ test("metrics return unavailable states when Cloudflare is not configured", asyn
   const result = await response.json();
 
   assert.equal(response.status, 200);
+  assert.deepEqual(Object.keys(result), ["month", "visitors", "sales"]);
   assert.equal(result.visitors.available, false);
-  assert.equal(result.r2.available, false);
-  assert.equal(result.workers.available, false);
-  assert.equal(result.pages.available, false);
   assert.equal(result.sales.available, false);
 });
 

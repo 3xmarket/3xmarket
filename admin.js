@@ -297,19 +297,6 @@ function setMetric(valueId, noteId, metric, formatter, noteBuilder) {
     : metric?.message || "Målingen er ikke tilgængelig.";
 }
 
-function setProgress(id, percent) {
-  const progress = document.querySelector(`#${id}`);
-  progress.value = percent;
-  progress.hidden = false;
-}
-
-function formatBytes(bytes) {
-  const gigabytes = bytes / 1_000_000_000;
-  if (gigabytes >= 1) return `${new Intl.NumberFormat("da-DK", { maximumFractionDigits: 2 }).format(gigabytes)} GB`;
-  const megabytes = bytes / 1_000_000;
-  return `${new Intl.NumberFormat("da-DK", { maximumFractionDigits: 1 }).format(megabytes)} MB`;
-}
-
 function renderMetrics(metrics) {
   const visitors = metrics.visitors;
   setMetric(
@@ -348,65 +335,10 @@ function renderMetrics(metrics) {
     (value) => `${formatCount(value.itemsSold)} produkter × 18 kr. estimeret fortjeneste pr. produkt.`
   );
 
-  const storage = metrics.r2?.storage || metrics.r2;
-  setMetric(
-    "r2-storage-value",
-    "r2-storage-note",
-    storage,
-    (value) => formatBytes(value.bytes),
-    (value) => `${formatBytes(value.bytes)} af ${formatBytes(value.freeLimitBytes)} Standard-fri lagerplads · ${formatCount(value.objectCount)} objekter. Aktuelt snapshot, ikke månedsgennemsnit.`
-  );
-  if (storage?.available) setProgress("r2-storage-progress", storage.percentUsed);
-
-  const r2Operations = metrics.r2?.operations || metrics.r2;
-  setMetric(
-    "r2-class-a-value",
-    "r2-class-a-note",
-    r2Operations,
-    (value) => formatCount(value.classARequests),
-    (value) => `${formatCount(value.classARequests)} af ${formatCount(value.classALimit)} gratis forespørgsler denne måned.`
-  );
-  if (r2Operations?.available) setProgress("r2-class-a-progress", r2Operations.classAPercentUsed);
-  setMetric(
-    "r2-class-b-value",
-    "r2-class-b-note",
-    r2Operations,
-    (value) => formatCount(value.classBRequests),
-    (value) => `${formatCount(value.classBRequests)} af ${formatCount(value.classBLimit)} gratis forespørgsler denne måned.`
-  );
-  if (r2Operations?.available) setProgress("r2-class-b-progress", r2Operations.classBPercentUsed);
-
-  setMetric(
-    "workers-value",
-    "workers-note",
-    metrics.workers,
-    (value) => formatCount(value.totalRequests),
-    (value) => {
-      const peak = value.peakDate
-        ? `Højeste dag: ${formatCount(value.peakDailyRequests)} af ${formatCount(value.dailyLimit)} den ${value.peakDate}.`
-        : `Højeste dag: 0 af ${formatCount(value.dailyLimit)} gratis kald.`;
-      return `${peak} I alt denne måned: ${formatCount(value.totalRequests)}.`;
-    }
-  );
-  if (metrics.workers?.available) {
-    setProgress("workers-progress", metrics.workers.peakDailyPercentUsed);
-  }
-
-  setMetric(
-    "pages-value",
-    "pages-note",
-    metrics.pages,
-    (value) => formatCount(value.deployments),
-    (value) => value.note
-  );
 }
 
 async function loadMetrics() {
-  showStatus(analyticsStatus, "Henter Cloudflare- og butiksdata …");
-  document.querySelectorAll(".metric-card progress").forEach((progress) => {
-    progress.hidden = true;
-    progress.value = 0;
-  });
+  showStatus(analyticsStatus, "Henter månedlige butikstal …");
   try {
     const metrics = await requestJson(
       `/api/admin/metrics?month=${encodeURIComponent(monthInput.value)}`
