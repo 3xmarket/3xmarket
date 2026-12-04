@@ -24,7 +24,7 @@ function graphqlResult(requestBody) {
       data: {
         viewer: {
           zones: [{
-            httpRequestsAdaptiveGroups: [{ uniq: { uniques: 18 } }]
+            httpRequests1dGroups: [{ uniq: { uniques: 18 } }]
           }]
         }
       }
@@ -35,7 +35,6 @@ function graphqlResult(requestBody) {
 
 test("monthly visitor metrics remain explicit until the payment integration exists", async () => {
   const month = currentCalendarMonth();
-  const requestStartedAt = Date.now();
   const request = authorizedRequest(
     `https://shop.example/api/admin/metrics?month=${month}`
   );
@@ -43,11 +42,12 @@ test("monthly visitor metrics remain explicit until the payment integration exis
     assert.equal(url, "https://api.cloudflare.com/client/v4/graphql");
     const body = JSON.parse(options.body);
     assert.match(body.query, /uniq \{ uniques \}/);
-    assert.match(body.query, /httpRequestsAdaptiveGroups/);
-    assert.match(body.query, /datetime_geq: \$start, datetime_lt: \$end, requestSource: "eyeball"/);
-    assert.equal(body.variables.start, `${month}-01T00:00:00.000Z`);
-    assert.ok(Date.parse(body.variables.end) <= Date.now());
-    assert.ok(Date.parse(body.variables.end) >= requestStartedAt);
+    assert.match(body.query, /httpRequests1dGroups/);
+    assert.match(body.query, /date_geq: \$start, date_leq: \$end, requestSource: "eyeball"/);
+    assert.equal(body.variables.start, `${month}-01`);
+    assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(body.variables.end));
+    assert.ok(body.variables.end >= body.variables.start);
+    assert.ok(body.variables.end <= new Date().toISOString().slice(0, 10));
     return new Response(JSON.stringify(graphqlResult(body)));
   }, () => onRequestGet({
     request,

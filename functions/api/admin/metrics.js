@@ -2,12 +2,12 @@ import { jsonResponse, requireAdminAccess } from "../../_shared.js";
 
 const profitPerItemMinor = 1_800;
 
-const visitorQuery = `query MonthlyVisitors($zoneTag: string!, $start: Time!, $end: Time!) {
+const visitorQuery = `query MonthlyVisitors($zoneTag: string!, $start: Date!, $end: Date!) {
   viewer {
     zones(filter: { zoneTag: $zoneTag }) {
-      httpRequestsAdaptiveGroups(
+      httpRequests1dGroups(
         limit: 1
-        filter: { datetime_geq: $start, datetime_lt: $end, requestSource: "eyeball" }
+        filter: { date_geq: $start, date_leq: $end, requestSource: "eyeball" }
       ) {
         uniq { uniques }
       }
@@ -28,8 +28,9 @@ function selectedMonth(request) {
   return {
     month,
     start,
+    visitorsStart: `${month}-01`,
     endExclusive: end.toISOString(),
-    visitorsEnd: new Date(Math.min(end.getTime(), Date.now())).toISOString()
+    visitorsEnd: new Date(Math.min(end.getTime() - 1, Date.now())).toISOString().slice(0, 10)
   };
 }
 
@@ -81,10 +82,10 @@ async function loadVisitors(dates, env) {
   }
   const data = await postGraphql(visitorQuery, {
     zoneTag: env.CLOUDFLARE_ZONE_ID,
-    start: dates.start,
+    start: dates.visitorsStart,
     end: dates.visitorsEnd
   }, env.CLOUDFLARE_API_TOKEN);
-  const groups = data?.viewer?.zones?.[0]?.httpRequestsAdaptiveGroups;
+  const groups = data?.viewer?.zones?.[0]?.httpRequests1dGroups;
   if (!Array.isArray(groups) || groups.length > 1) {
     throw new Error("Cloudflare returned an unexpected visitor report.");
   }
