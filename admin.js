@@ -1,5 +1,6 @@
 const form = document.querySelector("#product-form");
 const editorPanel = document.querySelector("#product-editor-panel");
+const newProductButton = document.querySelector("#new-product");
 const productList = document.querySelector("#product-list");
 const productSearch = document.querySelector("#product-search");
 const formStatus = document.querySelector("#form-status");
@@ -234,6 +235,7 @@ function openNewProduct() {
   document.querySelector("#save-product").textContent = "Opret produkt";
   showStatus(formStatus, "");
   editorPanel.hidden = false;
+  newProductButton.hidden = true;
   form.scrollIntoView({ behavior: "smooth", block: "start" });
   document.querySelector("#product-slug").focus({ preventScroll: true });
 }
@@ -247,6 +249,7 @@ function closeEditor() {
   clearPreviewUrl();
   updateImagePreview("");
   editorPanel.hidden = true;
+  newProductButton.hidden = false;
   showStatus(formStatus, "");
 }
 
@@ -271,6 +274,7 @@ function editProduct(product) {
   document.querySelector("#save-product").textContent = "Gem ændringer";
   showStatus(formStatus, "");
   editorPanel.hidden = false;
+  newProductButton.hidden = true;
   form.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
