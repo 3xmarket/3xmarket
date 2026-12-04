@@ -53,8 +53,24 @@ async function postGraphql(query, variables, token) {
   } catch {
     throw new Error("Cloudflare Analytics returned invalid JSON.");
   }
-  if (!response.ok || !result || typeof result !== "object" || result.errors?.length) {
-    throw new Error("Cloudflare Analytics rejected the usage request.");
+  if (!result || typeof result !== "object") {
+    throw new Error(`Cloudflare Analytics returned an unexpected response (HTTP ${response.status}).`);
+  }
+  const errors = Array.isArray(result.errors) ? result.errors : [];
+  if (!response.ok || errors.length) {
+    const details = errors
+      .map((error) => typeof error?.message === "string" ? error.message.trim() : "")
+      .filter(Boolean)
+      .slice(0, 3)
+      .join("; ")
+      .replace(/[\r\n\t]+/g, " ")
+      .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+      .split(token).join("[redacted]")
+      .slice(0, 400);
+    throw new Error(details || `Cloudflare Analytics rejected the request (HTTP ${response.status}).`);
+  }
+  if (!result.data || typeof result.data !== "object") {
+    throw new Error("Cloudflare Analytics response did not contain data.");
   }
   return result.data;
 }
@@ -130,7 +146,10 @@ async function loadMetric(label, operation) {
     return await operation();
   } catch (error) {
     console.error(`Could not load ${label}.`, error);
-    return unavailable(`${label} could not be loaded. Check Cloudflare configuration and try again.`);
+    const detail = error instanceof Error && error.message
+      ? error.message
+      : "Check Cloudflare configuration and try again.";
+    return unavailable(`${label} could not be loaded. ${detail}`);
   }
 }
 

@@ -233,7 +233,6 @@ function openNewProduct() {
   document.querySelector("#product-active").checked = true;
   document.querySelector("#editor-title").textContent = "Nyt produkt";
   newProductButton.textContent = "Upload produkt";
-  document.querySelector("#save-product").textContent = "Upload produkt";
   showStatus(formStatus, "");
   editorPanel.hidden = false;
   form.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -272,7 +271,6 @@ function editProduct(product) {
   updateImagePreview(product.icon || "");
   document.querySelector("#editor-title").textContent = "Redigér produkt";
   newProductButton.textContent = "Gem ændringer";
-  document.querySelector("#save-product").textContent = "Gem ændringer";
   showStatus(formStatus, "");
   editorPanel.hidden = false;
   form.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -368,8 +366,6 @@ async function uploadProductImage(file) {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const saveButton = document.querySelector("#save-product");
-  saveButton.disabled = true;
   newProductButton.disabled = true;
   showStatus(formStatus, "Gemmer …");
 
@@ -415,7 +411,6 @@ form.addEventListener("submit", async (event) => {
     console.error("Could not save product.", error);
     showStatus(formStatus, error.message, true);
   } finally {
-    saveButton.disabled = false;
     newProductButton.disabled = false;
   }
 });
@@ -491,7 +486,7 @@ newProductButton.addEventListener("click", () => {
   if (editorPanel.hidden) {
     openNewProduct();
   } else {
-    form.requestSubmit(document.querySelector("#save-product"));
+    form.requestSubmit();
   }
 });
 document.querySelector("#cancel-edit").addEventListener("click", closeEditor);

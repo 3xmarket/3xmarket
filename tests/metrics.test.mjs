@@ -65,6 +65,32 @@ test("monthly visitor metrics remain explicit until the payment integration exis
   assert.equal(result.sales.available, false);
 });
 
+test("monthly visitor failures include Cloudflare details without exposing the API token", async () => {
+  const request = authorizedRequest(
+    `https://shop.example/api/admin/metrics?month=${currentCalendarMonth()}`
+  );
+  const response = await withAccessFetch(async (_url, options) => {
+    assert.equal(options.headers.Authorization, "Bearer test-token");
+    return new Response(JSON.stringify({
+      errors: [{
+        message: "Access denied for token test-token: missing Zone Analytics Read permission."
+      }]
+    }));
+  }, () => onRequestGet({
+    request,
+    env: accessEnvironment({
+      CLOUDFLARE_ZONE_ID: "zone-id",
+      CLOUDFLARE_API_TOKEN: "test-token"
+    })
+  }));
+  const result = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(result.visitors.available, false);
+  assert.match(result.visitors.message, /missing Zone Analytics Read permission/);
+  assert.equal(result.visitors.message.includes("test-token"), false);
+});
+
 test("verified paid orders use the fixed per-item profit assumption", async () => {
   const request = authorizedRequest(
     `https://shop.example/api/admin/metrics?month=${currentCalendarMonth()}`
