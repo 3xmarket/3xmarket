@@ -7,6 +7,8 @@ const cartStorageKey = "3x-market-cart";
 let cartItems = new Map();
 let cartMenuElements;
 let checkoutElements;
+let paymentAvailable = false;
+let orderPollTimer;
 
 function formatPrice(price) {
   return currencyFormatter.format(price);
@@ -754,10 +756,29 @@ function initializeCheckout() {
     terms: document.querySelector("#accept-terms"),
     termsSection: document.querySelector("#checkout-terms"),
     payButton: document.querySelector("#checkout-pay"),
-    status: document.querySelector("#checkout-status")
+    status: document.querySelector("#checkout-status"),
+    email: document.querySelector("#checkout-email"),
+    progress: document.querySelector("#order-progress"),
+    orderStatus: document.querySelector("#order-status"),
+    orderReferenceLabel: document.querySelector("#order-reference-label"),
+    orderReference: document.querySelector("#order-reference"),
+    paymentLink: document.querySelector("#payment-link"),
+    deliveryWarning: document.querySelector("#delivery-warning"),
+    revealButton: document.querySelector("#reveal-credentials"),
+    deliveredCredentials: document.querySelector("#delivered-credentials")
   };
   checkoutElements.terms.addEventListener("change", () => renderCheckout());
+  checkoutElements.payButton.addEventListener("click", startCheckout);
+
+  const orderToken = new URLSearchParams(window.location.hash.slice(1)).get("order");
+  if (orderToken && /^[A-Za-z0-9_-]{43}$/.test(orderToken)) {
+    showOrderProgress(orderToken);
+    checkOrderStatus(orderToken);
+    return;
+  }
+
   renderCheckout();
+  loadPaymentAvailability();
 }
 
 function renderCheckout(entries = getCartEntries()) {
@@ -800,13 +821,264 @@ function renderCheckout(entries = getCartEntries()) {
   checkoutElements.empty.hidden = hasItems;
   checkoutElements.termsSection.hidden = !hasItems;
   checkoutElements.total.textContent = formatPrice(totalPrice);
-  checkoutElements.status.hidden = !hasSoldOutItems;
+  checkoutElements.status.hidden = !hasSoldOutItems && paymentAvailable;
+  checkoutElements.status.classList.toggle("is-error", !paymentAvailable);
   checkoutElements.status.textContent = hasSoldOutItems
     ? "Fjern udsolgte produkter fra kurven for at fortsætte."
-    : "";
+    : paymentAvailable
+      ? ""
+      : "Betaling er endnu ikke konfigureret. Prøv igen senere.";
   checkoutElements.payButton.disabled = !hasItems
     || hasSoldOutItems
+    || !paymentAvailable
     || !checkoutElements.terms.checked;
+}
+
+async function loadPaymentAvailability() {
+  try {
+    const response = await fetch("/api/payment/availability");
+    if (!response.ok) throw new Error(`Payment availability request failed (HTTP ${response.status}).`);
+    const result = await response.json();
+    paymentAvailable = result.available === true;
+  } catch (error) {
+    console.error("Could not check payment availability.", error);
+    paymentAvailable = false;
+  }
+  renderCheckout();
+}
+
+function showOrderProgress(orderToken) {
+  checkoutElements.summary.hidden = true;
+  checkoutElements.empty.hidden = true;
+  checkoutElements.progress.hidden = false;
+  checkoutElements.paymentLink.hidden = true;
+  checkoutElements.orderReferenceLabel.hidden = true;
+  checkoutElements.revealButton.hidden = true;
+  checkoutElements.deliveryWarning.hidden = true;
+  checkoutElements.deliveredCredentials.hidden = true;
+  checkoutElements.orderStatus.textContent = "Venter på sikker betalingsbekræftelse fra Stripe …";
+  checkoutElements.revealButton.addEventListener("click", () => revealCredentials(orderToken));
+}
+
+function setOrderStatus(message, isError = false) {
+  checkoutElements.orderStatus.textContent = message;
+  checkoutElements.orderStatus.classList.toggle("is-error", isError);
+}
+
+async function createOrderRequest(entries) {
+  const productsToBuy = new Map();
+  entries.forEach(({ cartLine }) => {
+    productsToBuy.set(
+      cartLine.slug,
+      (productsToBuy.get(cartLine.slug) || 0) + cartLine.quantity
+    );
+  });
+  const response = await fetch("/api/checkout", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: checkoutElements.email.value.trim(),
+      items: [...productsToBuy].map(([slug, quantity]) => ({ slug, quantity }))
+    })
+  });
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error(`Checkout server returned invalid data (HTTP ${response.status}).`);
+  }
+  if (!response.ok) throw new Error(result.error || `Checkout failed (HTTP ${response.status}).`);
+  return result;
+}
+
+async function startCheckout() {
+  if (!checkoutElements.email.reportValidity()) return;
+  const entries = getCartEntries();
+  if (!entries.length || entries.some(({ product, cartLine }) => (
+    isProductSoldOut(product) || cartLine.optionId
+  ))) {
+    renderCheckout();
+    return;
+  }
+
+  checkoutElements.payButton.disabled = true;
+  checkoutElements.status.hidden = false;
+  checkoutElements.status.textContent = "Opretter sikker betaling …";
+  try {
+    const result = await createOrderRequest(entries);
+    let paymentUrl;
+    try {
+      paymentUrl = new URL(result.paymentUrl);
+    } catch {
+      throw new Error("Checkout returned an invalid payment link.");
+    }
+    if (
+      typeof result.orderToken !== "string"
+      || !/^[A-Za-z0-9_-]{43}$/.test(result.orderToken)
+      || typeof result.orderReference !== "string"
+      || !/^[0-9a-f-]{36}$/i.test(result.orderReference)
+      || paymentUrl.protocol !== "https:"
+      || paymentUrl.username
+      || paymentUrl.password
+      || paymentUrl.pathname !== "/process-payment.php"
+      || paymentUrl.searchParams.get("provider") !== "stripe"
+      || paymentUrl.searchParams.get("currency") !== "EUR"
+    ) {
+      throw new Error("Checkout returned an invalid order response.");
+    }
+
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${window.location.search}#order=${encodeURIComponent(result.orderToken)}`
+    );
+    window.localStorage.removeItem(cartStorageKey);
+    cartItems = new Map();
+    renderCart();
+    showOrderProgress(result.orderToken);
+    checkoutElements.orderReference.textContent = result.orderReference;
+    checkoutElements.orderReferenceLabel.hidden = false;
+    checkoutElements.paymentLink.href = paymentUrl.href;
+    checkoutElements.paymentLink.hidden = false;
+    setOrderStatus("Ordren er oprettet. Åbn Stripe-betalingen; vi viser dine loginoplysninger her, når betalingen er bekræftet.");
+    checkOrderStatus(result.orderToken);
+  } catch (error) {
+    console.error("Could not create checkout.", error);
+    checkoutElements.status.textContent = error.message;
+    checkoutElements.status.classList.add("is-error");
+    checkoutElements.status.hidden = false;
+    checkoutElements.payButton.disabled = false;
+  }
+}
+
+async function checkOrderStatus(orderToken) {
+  if (orderPollTimer) window.clearTimeout(orderPollTimer);
+  try {
+    const response = await fetch("/api/orders/status", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderToken })
+    });
+    const result = await response.json();
+    if (response.status === 404) {
+      setOrderStatus("Ordren blev ikke fundet. Kontakt support med ordrenummeret, hvis du har betalt.", true);
+      return;
+    }
+    if (!response.ok) throw new Error(result.error || `Order status failed (HTTP ${response.status}).`);
+    checkoutElements.orderReference.textContent = result.orderReference;
+    checkoutElements.orderReferenceLabel.hidden = false;
+
+    if (result.paymentStatus === "paid" && result.fulfillmentStatus === "ready") {
+      checkoutElements.paymentLink.hidden = true;
+      checkoutElements.deliveryWarning.hidden = false;
+      checkoutElements.revealButton.hidden = false;
+      setOrderStatus("Betalingen er bekræftet. Dine loginoplysninger er klar.");
+      return;
+    }
+    if (result.paymentStatus === "paid" && result.fulfillmentStatus === "delivered") {
+      checkoutElements.paymentLink.hidden = true;
+      checkoutElements.deliveryWarning.hidden = false;
+      setOrderStatus("Loginoplysningerne er allerede vist én gang og kan ikke gendannes.");
+      return;
+    }
+    if (result.paymentStatus === "paid" && result.fulfillmentStatus === "needs_review") {
+      checkoutElements.paymentLink.hidden = true;
+      setOrderStatus("Betalingen er bekræftet, men ordren kræver support. Kontakt os, før du forsøger at betale igen.", true);
+      return;
+    }
+    if (result.paymentStatus === "cancelled") {
+      checkoutElements.paymentLink.hidden = true;
+      setOrderStatus("Ordren kunne ikke gennemføres. Kontakt support, hvis du allerede har betalt.", true);
+      return;
+    }
+    setOrderStatus("Venter på sikker betalingsbekræftelse fra Stripe …");
+  } catch (error) {
+    console.error("Could not check order status.", error);
+    setOrderStatus("Ordrestatus kunne ikke indlæses. Prøv at genindlæse siden.", true);
+  }
+  orderPollTimer = window.setTimeout(() => checkOrderStatus(orderToken), 5000);
+}
+
+async function copyCredential(value) {
+  try {
+    await navigator.clipboard.writeText(value);
+    setOrderStatus("Kopieret til udklipsholderen.");
+  } catch (error) {
+    console.error("Could not copy a delivered credential.", error);
+    setOrderStatus("Kopiering mislykkedes. Markér loginoplysningen og kopiér den manuelt.", true);
+  }
+}
+
+function renderDeliveredCredentials(credentials) {
+  const fragment = document.createDocumentFragment();
+  credentials.forEach((credential) => {
+    const item = document.createElement("li");
+    item.className = "delivered-credential";
+    const productName = document.createElement("strong");
+    productName.textContent = credential.productName;
+    item.append(productName);
+    [
+      ["Mail", credential.email],
+      ["Adgangskode", credential.password]
+    ].forEach(([labelText, value]) => {
+      const field = document.createElement("div");
+      field.className = "credential-value";
+      const label = document.createElement("span");
+      label.textContent = labelText;
+      const valueText = document.createElement("code");
+      valueText.textContent = value;
+      const copyButton = document.createElement("button");
+      copyButton.className = "button button-secondary";
+      copyButton.type = "button";
+      copyButton.textContent = `Kopiér ${labelText.toLowerCase()}`;
+      copyButton.addEventListener("click", () => copyCredential(value));
+      field.append(label, valueText, copyButton);
+      item.append(field);
+    });
+    const pairCopy = document.createElement("button");
+    pairCopy.className = "button button-secondary";
+    pairCopy.type = "button";
+    pairCopy.textContent = "Kopiér mail og adgangskode";
+    pairCopy.addEventListener("click", () => copyCredential(
+      `Mail: ${credential.email}\nAdgangskode: ${credential.password}`
+    ));
+    item.append(pairCopy);
+    fragment.append(item);
+  });
+  checkoutElements.deliveredCredentials.replaceChildren(fragment);
+  checkoutElements.deliveredCredentials.hidden = false;
+}
+
+window.addEventListener("pagehide", () => {
+  if (!checkoutElements || checkoutElements.deliveredCredentials.hidden) return;
+  checkoutElements.deliveredCredentials.replaceChildren();
+  checkoutElements.deliveredCredentials.hidden = true;
+  setOrderStatus("Loginoplysningerne er allerede vist én gang og kan ikke gendannes.");
+});
+
+async function revealCredentials(orderToken) {
+  checkoutElements.revealButton.disabled = true;
+  setOrderStatus("Henter loginoplysninger én gang …");
+  try {
+    const response = await fetch("/api/orders/claim", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderToken })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || `Credential delivery failed (HTTP ${response.status}).`);
+    if (!Array.isArray(result.credentials) || !result.credentials.length) {
+      throw new Error("Order delivery returned no credentials.");
+    }
+    renderDeliveredCredentials(result.credentials);
+    checkoutElements.revealButton.hidden = true;
+    checkoutElements.deliveryWarning.hidden = false;
+    setOrderStatus("Kopiér dine loginoplysninger nu. De slettes fra lageret og kan ikke vises igen.");
+  } catch (error) {
+    console.error("Could not reveal order credentials.", error);
+    setOrderStatus(error.message, true);
+    checkoutElements.revealButton.disabled = false;
+  }
 }
 
 function changeCartQuantity(cartLine, quantity) {

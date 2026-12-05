@@ -2,6 +2,8 @@ export class InputError extends Error {}
 
 const accessKeyCache = new Map();
 const accessKeyCacheTtl = 5 * 60 * 1000;
+let inventoryKeySecret;
+let inventoryKeyPromise;
 
 export function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -18,6 +20,84 @@ function decodeBase64Url(value) {
   const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
   const binary = atob(padded);
   return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+function encodeBase64Url(bytes) {
+  let binary = "";
+  bytes.forEach((value) => { binary += String.fromCharCode(value); });
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export function randomToken() {
+  return encodeBase64Url(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+export function isInventoryEncryptionConfigured(env) {
+  const secret = env.INVENTORY_ENCRYPTION_KEY;
+  if (typeof secret !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(secret)) return false;
+  try {
+    return decodeBase64Url(secret).length === 32;
+  } catch {
+    return false;
+  }
+}
+
+export async function hashToken(token) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return encodeBase64Url(new Uint8Array(digest));
+}
+
+async function importInventoryKey(env) {
+  const secret = env.INVENTORY_ENCRYPTION_KEY;
+  if (!isInventoryEncryptionConfigured(env)) {
+    throw new Error("Inventory encryption is not configured with a 32-byte base64url key.");
+  }
+  if (secret === inventoryKeySecret && inventoryKeyPromise) return inventoryKeyPromise;
+  const bytes = decodeBase64Url(secret);
+  if (bytes.length !== 32) throw new Error("Inventory encryption key must contain 32 bytes.");
+  inventoryKeySecret = secret;
+  inventoryKeyPromise = crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+  return inventoryKeyPromise;
+}
+
+export async function encryptStockCredential(env, stockId, productSlug, credential) {
+  const key = await importInventoryKey(env);
+  const nonce = crypto.getRandomValues(new Uint8Array(12));
+  const additionalData = new TextEncoder().encode(`${stockId}:${productSlug}`);
+  const plaintext = new TextEncoder().encode(JSON.stringify(credential));
+  const ciphertext = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv: nonce, additionalData },
+    key,
+    plaintext
+  );
+  return {
+    credentialNonce: encodeBase64Url(nonce),
+    credentialCiphertext: encodeBase64Url(new Uint8Array(ciphertext))
+  };
+}
+
+export async function decryptStockCredential(env, row) {
+  const key = await importInventoryKey(env);
+  const nonce = decodeBase64Url(row.credential_nonce);
+  const ciphertext = decodeBase64Url(row.credential_ciphertext);
+  if (nonce.length !== 12 || ciphertext.length < 17) {
+    throw new Error("Stored inventory credential has an invalid encrypted format.");
+  }
+  const additionalData = new TextEncoder().encode(`${row.id}:${row.product_slug}`);
+  const plaintext = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: nonce, additionalData },
+    key,
+    ciphertext
+  );
+  const credential = JSON.parse(new TextDecoder().decode(plaintext));
+  if (
+    !credential
+    || typeof credential.email !== "string"
+    || typeof credential.password !== "string"
+  ) {
+    throw new Error("Stored inventory credential is invalid.");
+  }
+  return credential;
 }
 
 async function getAccessKeys(teamDomain) {
@@ -255,7 +335,11 @@ export function serializeProduct(row) {
     description: row.description,
     details: JSON.parse(row.details_json),
     active: row.active === 1,
-    sortOrder: row.sort_order
+    sortOrder: row.sort_order,
+    ...(Number.isSafeInteger(row.available_stock) ? {
+      stockCount: row.available_stock,
+      soldOut: row.available_stock === 0
+    } : {})
   };
 }
 
