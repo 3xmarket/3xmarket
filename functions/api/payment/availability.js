@@ -1,8 +1,10 @@
 import { jsonResponse } from "../../_shared.js";
+import { isPayGateEnabled, payGateUnavailableResponse } from "../../_paygate.js";
 
-export async function onRequestGet() {
+export async function onRequestGet({ env } = {}) {
+  if (!isPayGateEnabled(env || {})) return payGateUnavailableResponse();
   return jsonResponse({
-    available: false,
-    message: "Betaling er endnu ikke aktiveret. Din kurv er gemt, men der er ikke oprettet nogen ordre."
-  }, 503);
+    available: true,
+    message: "Betaling er klar."
+  });
 }

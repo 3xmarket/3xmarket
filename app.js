@@ -751,11 +751,13 @@ function initializeCheckout() {
     empty: document.querySelector("#checkout-empty"),
     items: document.querySelector("#checkout-items"),
     total: document.querySelector("#checkout-total"),
+    email: document.querySelector("#checkout-email"),
     terms: document.querySelector("#accept-terms"),
     termsSection: document.querySelector("#checkout-terms"),
     payButton: document.querySelector("#checkout-pay"),
     status: document.querySelector("#checkout-status")
   };
+  checkoutElements.email.addEventListener("input", () => renderCheckout());
   checkoutElements.terms.addEventListener("change", () => renderCheckout());
   checkoutElements.payButton.addEventListener("click", async () => {
     if (checkoutElements.payButton.disabled) return;
@@ -765,26 +767,41 @@ function initializeCheckout() {
     let statusMessage = "Kontrollerer betalingsmuligheder …";
     checkoutElements.status.textContent = statusMessage;
     try {
-      const response = await fetch("/api/payment/availability", {
-        headers: { Accept: "application/json" }
+      const response = await fetch("/api/checkout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json"
+        },
+        body: JSON.stringify({
+          email: checkoutElements.email.value,
+          items: [...cartItems.values()].map(({ slug, quantity }) => ({ slug, quantity }))
+        })
       });
-      let availability;
+      let checkout;
       try {
-        availability = await response.json();
+        checkout = await response.json();
       } catch {
-        throw new Error("Betalingsinformationen kunne ikke læses.");
+        throw new Error("Betalingsoplysningerne kunne ikke læses.");
       }
-      statusMessage = availability.message
-        || (availability.available
-          ? "Betaling er klar."
-          : "Betaling er endnu ikke aktiveret.");
+      if (!response.ok) {
+        throw new Error(checkout.error || "Betalingen kunne ikke oprettes.");
+      }
+      if (!checkout.redirectUrl) {
+        throw new Error("Betalingslinket mangler.");
+      }
+      window.localStorage.removeItem(cartStorageKey);
+      window.location.assign(checkout.redirectUrl);
+      return;
     } catch (error) {
-      console.error("Could not check payment availability.", error);
-      statusMessage = "Betaling kunne ikke kontrolleres. Prøv igen senere.";
+      console.error("Could not create PayGate checkout.", error);
+      statusMessage = error.message || "Betaling kunne ikke oprettes. Prøv igen senere.";
     } finally {
-      renderCheckout();
-      checkoutElements.status.hidden = false;
-      checkoutElements.status.textContent = statusMessage;
+      if (window.location.pathname.endsWith("/checkout.html")) {
+        renderCheckout();
+        checkoutElements.status.hidden = false;
+        checkoutElements.status.textContent = statusMessage;
+      }
     }
   });
   renderCheckout();
@@ -836,7 +853,8 @@ function renderCheckout(entries = getCartEntries()) {
     : "";
   checkoutElements.payButton.disabled = !hasItems
     || hasSoldOutItems
-    || !checkoutElements.terms.checked;
+    || !checkoutElements.terms.checked
+    || !checkoutElements.email.checkValidity();
 }
 
 function changeCartQuantity(cartLine, quantity) {

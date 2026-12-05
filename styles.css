@@ -1183,6 +1183,24 @@ p {
   border-top: 1px solid var(--border);
 }
 
+.checkout-email {
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.checkout-email input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
 .terms-acceptance {
   display: flex;
   align-items: flex-start;
