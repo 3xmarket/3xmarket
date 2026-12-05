@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { InputError, serializeProduct, validateProductInput } from "../functions/_shared.js";
-import { onRequestPost } from "../functions/api/admin/products.js";
+import { onRequestGet, onRequestPost } from "../functions/api/admin/products.js";
 import { onRequestDelete } from "../functions/api/admin/products/[slug].js";
 import { accessEnvironment, authorizedRequest, withAccessFetch } from "./helpers/access.mjs";
 
@@ -73,6 +73,44 @@ test("product responses preserve uploaded image URLs and structured details", ()
   assert.equal(product.icon, "/api/images/abc123.webp");
   assert.deepEqual(product.details, [{ title: "Info", text: "Included" }]);
   assert.equal(product.active, true);
+});
+
+test("admin product listing includes available and reserved stock counts", async () => {
+  const DB = {
+    prepare(sql) {
+      assert.match(sql, /FROM product_stock/);
+      assert.match(sql, /delivered_at IS NOT NULL/);
+      return {
+        all: async () => ({
+          results: [{
+            slug: "item",
+            name: "Item",
+            category: "Andet",
+            price_minor: 1250,
+            compare_at_price_minor: null,
+            image_key: "",
+            description: "",
+            details_json: "[]",
+            active: 1,
+            sort_order: 0,
+            available_stock: 2,
+            reserved_stock: 1
+          }]
+        })
+      };
+    }
+  };
+  const request = authorizedRequest("https://shop.example/api/admin/products");
+  const response = await withAccessFetch(
+    () => { throw new Error("Unexpected outgoing request."); },
+    () => onRequestGet({ request, env: accessEnvironment({ DB }) })
+  );
+  const [product] = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(product.availableQuantity, 2);
+  assert.equal(product.reservedQuantity, 1);
+  assert.equal(product.soldOut, false);
 });
 
 test("admin product creation persists the authoritative price in minor currency units", async () => {
