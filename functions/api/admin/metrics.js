@@ -6,7 +6,7 @@ const visitorQuery = `query MonthlyVisitors($zoneTag: string!, $start: Date!, $e
   viewer {
     zones(filter: { zoneTag: $zoneTag }) {
       httpRequests1dGroups(
-        limit: 1
+        limit: 1000
         filter: { date_geq: $start, date_leq: $end }
       ) {
         uniq { uniques }
@@ -89,7 +89,14 @@ async function loadVisitors(dates, env) {
   if (!Array.isArray(groups) || groups.length > 1) {
     throw new Error("Cloudflare returned an unexpected visitor report.");
   }
-  const count = groups.length === 0 ? 0 : groups[0]?.uniq?.uniques;
+  let count = 0;
+  for (const group of groups) {
+    const uniques = group?.uniq?.uniques;
+    if (!Number.isSafeInteger(uniques) || uniques < 0) {
+      throw new Error("Cloudflare returned an invalid visitor count.");
+    }
+    count += uniques;
+  }
   if (!Number.isSafeInteger(count) || count < 0) {
     throw new Error("Cloudflare returned an invalid visitor count.");
   }

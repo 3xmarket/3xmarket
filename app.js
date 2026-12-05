@@ -757,6 +757,36 @@ function initializeCheckout() {
     status: document.querySelector("#checkout-status")
   };
   checkoutElements.terms.addEventListener("change", () => renderCheckout());
+  checkoutElements.payButton.addEventListener("click", async () => {
+    if (checkoutElements.payButton.disabled) return;
+
+    checkoutElements.payButton.disabled = true;
+    checkoutElements.status.hidden = false;
+    let statusMessage = "Kontrollerer betalingsmuligheder …";
+    checkoutElements.status.textContent = statusMessage;
+    try {
+      const response = await fetch("/api/payment/availability", {
+        headers: { Accept: "application/json" }
+      });
+      let availability;
+      try {
+        availability = await response.json();
+      } catch {
+        throw new Error("Betalingsinformationen kunne ikke læses.");
+      }
+      statusMessage = availability.message
+        || (availability.available
+          ? "Betaling er klar."
+          : "Betaling er endnu ikke aktiveret.");
+    } catch (error) {
+      console.error("Could not check payment availability.", error);
+      statusMessage = "Betaling kunne ikke kontrolleres. Prøv igen senere.";
+    } finally {
+      renderCheckout();
+      checkoutElements.status.hidden = false;
+      checkoutElements.status.textContent = statusMessage;
+    }
+  });
   renderCheckout();
 }
 
