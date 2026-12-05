@@ -48,10 +48,29 @@ export async function onRequestPut({ request, env, params }) {
 
   const row = await env.DB.prepare(
     `SELECT slug, name, category, price_minor, compare_at_price_minor, image_key,
-            description, details_json, active, sort_order
+            description, details_json, active, sort_order,
+            (
+              SELECT COUNT(*) FROM product_stock
+              WHERE product_stock.product_slug = products.slug
+                AND (
+                  reserved_order_id IS NULL
+                  OR julianday(reservation_expires_at) <= julianday(CURRENT_TIMESTAMP)
+                )
+            ) AS available_stock,
+            (
+              SELECT COUNT(*) FROM product_stock
+              WHERE product_stock.product_slug = products.slug
+                AND reserved_order_id IS NOT NULL
+                AND (julianday(reservation_expires_at) > julianday(CURRENT_TIMESTAMP) OR delivered_at IS NOT NULL)
+            ) AS reserved_stock
      FROM products WHERE slug = ?`
   ).bind(product.slug).first();
-  return jsonResponse(serializeProduct(row));
+  return jsonResponse({
+    ...serializeProduct(row),
+    availableQuantity: row.available_stock,
+    reservedQuantity: row.reserved_stock,
+    soldOut: row.available_stock === 0
+  });
 }
 
 export async function onRequestDelete({ request, env, params }) {

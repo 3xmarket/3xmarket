@@ -49,12 +49,30 @@ export async function onRequestGet({ request, env }) {
      SET status = 'paid',
          paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP),
          payment_txid = COALESCE(payment_txid, ?),
-         fulfillment_status = CASE
-           WHEN fulfillment_status = 'delivered' THEN 'delivered'
-           ELSE 'ready'
-         END
+         fulfillment_status = 'ready'
      WHERE id = ?`
   ).bind(txidIn, orderId).run();
+
+  const items = await env.DB.prepare(
+    `SELECT product_slug, quantity FROM order_items WHERE order_id = ?`
+  ).bind(orderId).all();
+  let stockComplete = true;
+  for (const item of items.results || []) {
+    const count = await env.DB.prepare(
+      `SELECT COUNT(*) AS reserved
+       FROM product_stock
+       WHERE reserved_order_id = ? AND product_slug = ?`
+    ).bind(orderId, item.product_slug).first();
+    if (!count || count.reserved !== item.quantity) stockComplete = false;
+  }
+
+  if (!stockComplete) {
+    await env.DB.prepare(
+      `UPDATE orders
+       SET fulfillment_status = 'needs_review'
+       WHERE id = ?`
+    ).bind(orderId).run();
+  }
 
   return new Response("OK", {
     status: 200,

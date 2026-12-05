@@ -5,6 +5,7 @@ import {
   payGateUnavailableResponse,
   sha256Hex
 } from "../_paygate.js";
+import { releaseExpiredReservations, reserveStock } from "../_inventory.js";
 
 function randomHex(length) {
   const bytes = crypto.getRandomValues(new Uint8Array(length));
@@ -13,6 +14,7 @@ function randomHex(length) {
 
 export async function onRequestPost({ request, env }) {
   if (!isPayGateEnabled(env)) return payGateUnavailableResponse();
+  await releaseExpiredReservations(env);
 
   const body = await readJsonBody(request);
   if (body.error) return jsonResponse({ error: body.error }, 400);
@@ -49,6 +51,22 @@ export async function onRequestPost({ request, env }) {
     ).bind(slug).first();
     if (!product || product.active !== 1) {
       return jsonResponse({ error: "Kurven indeholder et produkt, der ikke længere er tilgængeligt." }, 409);
+    }
+    const stock = await env.DB.prepare(
+      `SELECT COUNT(*) AS available
+       FROM product_stock
+       WHERE product_slug = ?
+         AND (
+           reserved_order_id IS NULL
+           OR julianday(reservation_expires_at) <= julianday(CURRENT_TIMESTAMP)
+         )`
+    ).bind(slug).first();
+    if (!stock || stock.available < quantity) {
+      return jsonResponse({
+        error: "Der er ikke nok lager tilbage af dette produkt.",
+        slug,
+        availableQuantity: stock?.available || 0
+      }, 409);
     }
     totalMinor += product.price_minor * quantity;
     orderItems.push({
@@ -92,6 +110,8 @@ export async function onRequestPost({ request, env }) {
   const orderId = crypto.randomUUID();
   const nonce = randomHex(32);
   const nonceHash = await sha256Hex(nonce);
+  const deliveryToken = randomHex(32);
+  const deliveryTokenHash = await sha256Hex(deliveryToken);
   const callbackUrl = new URL("/api/paygate/callback", config.siteOrigin);
   callbackUrl.searchParams.set("order", orderId);
   callbackUrl.searchParams.set("nonce", nonce);
@@ -115,12 +135,21 @@ export async function onRequestPost({ request, env }) {
   }
 
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+  const reservation = await reserveStock(env, orderId, expiresAt, orderItems);
+  if (!reservation.reserved) {
+    return jsonResponse({
+      error: "Lagerniveauet ændrede sig. Fjern mængden, der ikke er tilgængelig, og prøv igen.",
+      reservedCount: reservation.reservedCount
+    }, 409);
+  }
+
   const statements = [
     env.DB.prepare(
       `INSERT INTO orders (
          id, payment_provider, payment_reference, buyer_ref, currency, total_minor, status,
-         payment_currency, payment_total_minor, callback_nonce_hash, paygate_address, expires_at
-       ) VALUES (?, 'paygate', ?, ?, 'DKK', ?, 'pending', 'USD', ?, ?, ?, ?)`
+         payment_currency, payment_total_minor, callback_nonce_hash, delivery_token_hash,
+         paygate_address, expires_at
+       ) VALUES (?, 'paygate', ?, ?, 'DKK', ?, 'pending', 'USD', ?, ?, ?, ?, ?)`
     ).bind(
       orderId,
       wallet.address_in,
@@ -128,6 +157,7 @@ export async function onRequestPost({ request, env }) {
       totalMinor,
       usdMinor,
       nonceHash,
+      deliveryTokenHash,
       wallet.polygon_address_in || null,
       expiresAt
     )
@@ -144,6 +174,11 @@ export async function onRequestPost({ request, env }) {
   try {
     await env.DB.batch(statements);
   } catch (error) {
+    await env.DB.prepare(
+      `UPDATE product_stock
+       SET reserved_order_id = NULL, reservation_expires_at = NULL
+       WHERE reserved_order_id = ?`
+    ).bind(orderId).run();
     console.error("Could not store PayGate order.", error);
     return jsonResponse({ error: "Ordren kunne ikke gemmes. Prøv igen senere." }, 500);
   }
@@ -156,5 +191,12 @@ export async function onRequestPost({ request, env }) {
   checkoutUrl.searchParams.set("domain", config.checkoutDomain);
   checkoutUrl.searchParams.set("logo", `${config.siteOrigin}/pictures/3X-logo.png`);
 
-  return jsonResponse({ redirectUrl: checkoutUrl.toString(), orderId }, 201);
+  const claimUrl = new URL("/api/orders/claim", config.siteOrigin);
+  claimUrl.searchParams.set("order", orderId);
+  claimUrl.searchParams.set("token", deliveryToken);
+  return jsonResponse({
+    redirectUrl: checkoutUrl.toString(),
+    claimUrl: claimUrl.toString(),
+    orderId
+  }, 201);
 }

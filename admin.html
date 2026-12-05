@@ -30,6 +30,8 @@
         aria-selected="true" aria-controls="analytics-panel" tabindex="0">Analytics</button>
       <button id="products-tab" class="admin-tab" type="button" role="tab"
         aria-selected="false" aria-controls="products-panel" tabindex="-1">Produkter</button>
+      <button id="orders-tab" class="admin-tab" type="button" role="tab"
+        aria-selected="false" aria-controls="orders-panel" tabindex="-1">Ordrer</button>
     </div>
 
     <section id="analytics-panel" class="tab-panel" role="tabpanel"
@@ -170,6 +172,19 @@
         <p id="list-status" class="admin-status" role="status" hidden></p>
         <div id="product-list" class="admin-product-list"></div>
       </section>
+    </section>
+
+    <section id="orders-panel" class="tab-panel" role="tabpanel"
+      aria-labelledby="orders-tab" tabindex="0" hidden>
+      <div class="section-heading">
+        <div>
+          <h2>Ordrer</h2>
+          <p class="section-description">Betalte ordrer og leveringsstatus.</p>
+        </div>
+        <button id="reload-orders" class="button button-secondary" type="button">Opdatér</button>
+      </div>
+      <p id="orders-status" class="admin-status" role="status" hidden></p>
+      <div id="admin-order-list" class="admin-product-list"></div>
     </section>
   </main>
 </body>

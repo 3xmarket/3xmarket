@@ -13,7 +13,7 @@ function formatPrice(price) {
 }
 
 function isProductSoldOut(product) {
-  return product.soldOut === true;
+  return product.soldOut === true || product.availableQuantity === 0;
 }
 
 function getProductOptions(product) {
@@ -148,6 +148,11 @@ function addProductToCart(product, optionId = null) {
 
   const key = getCartItemKey(product.slug, optionId);
   const existingItem = cartItems.get(key);
+  if (Number.isInteger(product.availableQuantity)
+    && existingItem
+    && existingItem.quantity >= product.availableQuantity) {
+    throw new RangeError(`Product ${product.slug} is out of stock.`);
+  }
   const updatedItems = new Map(cartItems);
   updatedItems.set(key, {
     slug: product.slug,
@@ -708,7 +713,10 @@ function createCartItemControls(cartLine, itemName, quantity, soldOut, showQuant
   const increase = document.createElement("button");
   increase.type = "button";
   increase.textContent = "+";
-  increase.disabled = soldOut;
+  const cartProduct = products.find((product) => product.slug === cartLine.slug);
+  increase.disabled = soldOut
+    || (Number.isInteger(cartProduct?.availableQuantity)
+      && quantity >= cartProduct.availableQuantity);
   increase.setAttribute("aria-label", `Tilføj én ${itemName} mere`);
   increase.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -742,7 +750,41 @@ function createCartItemControls(cartLine, itemName, quantity, soldOut, showQuant
   return controls;
 }
 
+async function initializePaidDelivery() {
+  const claimUrl = window.localStorage.getItem("3x-market-last-claim");
+  if (!claimUrl) return;
+  const status = document.querySelector("#checkout-status");
+  if (!status) return;
+
+  status.hidden = false;
+  status.textContent = "Kontrollerer betaling og leverer dine kontooplysninger …";
+  try {
+    const claim = new URL(claimUrl);
+    const order = claim.searchParams.get("order");
+    const token = claim.searchParams.get("token");
+    const statusUrl = new URL("/api/orders/status", window.location.origin);
+    statusUrl.searchParams.set("order", order);
+    statusUrl.searchParams.set("token", token);
+    const statusResponse = await fetch(statusUrl);
+    const statusData = await statusResponse.json();
+    if (!statusResponse.ok) throw new Error(statusData.error || "Ordren kunne ikke kontrolleres.");
+    if (statusData.status !== "paid") {
+      status.textContent = "Betalingen er ikke registreret endnu. Lad siden være åben, eller prøv igen om lidt.";
+      return;
+    }
+    const claimResponse = await fetch(claimUrl);
+    const delivery = await claimResponse.json();
+    if (!claimResponse.ok) throw new Error(delivery.error || "Leveringen kunne ikke hentes.");
+    status.textContent = delivery.credentials
+      .map((item) => `${item.productSlug}: ${item.credential}`)
+      .join("\n");
+  } catch (error) {
+    status.textContent = error.message || "Leveringen kunne ikke kontrolleres.";
+  }
+}
+
 function initializeCheckout() {
+  initializePaidDelivery();
   const summary = document.querySelector("#checkout-summary");
   if (!summary) return;
 
@@ -789,6 +831,9 @@ function initializeCheckout() {
       }
       if (!checkout.redirectUrl) {
         throw new Error("Betalingslinket mangler.");
+      }
+      if (checkout.claimUrl) {
+        window.localStorage.setItem("3x-market-last-claim", checkout.claimUrl);
       }
       window.localStorage.removeItem(cartStorageKey);
       window.location.assign(checkout.redirectUrl);

@@ -194,6 +194,12 @@ function renderProducts() {
     edit.textContent = "Redigér";
     edit.addEventListener("click", () => editProduct(product));
 
+    const stock = document.createElement("button");
+    stock.className = "text-button";
+    stock.type = "button";
+    stock.textContent = `Lager (${product.availableQuantity ?? 0})`;
+    stock.addEventListener("click", () => manageStock(product));
+
     const toggle = document.createElement("button");
     toggle.className = "text-button";
     toggle.type = "button";
@@ -205,7 +211,7 @@ function renderProducts() {
     remove.type = "button";
     remove.textContent = "Slet";
     remove.addEventListener("click", () => permanentlyDeleteProduct(product));
-    actions.append(edit, toggle, remove);
+    actions.append(edit, stock, toggle, remove);
     card.append(image, summary, actions);
     fragment.append(card);
   });
@@ -287,6 +293,71 @@ async function loadProducts() {
     console.error("Could not load admin products.", error);
     showStatus(listStatus, error.message, true);
     return false;
+  }
+
+  async function manageStock(product) {
+    const credentialsText = window.prompt(
+      `Tilføj kontooplysninger til "${product.name}".\nIndtast én adgangskode eller kombination pr. linje.`,
+      ""
+    );
+    if (credentialsText === null) return;
+    const credentials = credentialsText.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
+    if (!credentials.length) {
+      showStatus(listStatus, "Der blev ikke tilføjet lager.", true);
+      return;
+    }
+    try {
+      const result = await requestJson(
+        `/api/admin/products/${encodeURIComponent(product.slug)}/stock`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ credentials })
+        }
+      );
+      if (await loadProducts()) {
+        showStatus(listStatus, `${result.added} lagerprodukt${result.added === 1 ? "" : "er"} blev tilføjet.`);
+      }
+    } catch (error) {
+      console.error("Could not add stock.", error);
+      showStatus(listStatus, error.message, true);
+    }
+  }
+
+  async function loadOrders() {
+    const statusElement = document.querySelector("#orders-status");
+    const listElement = document.querySelector("#admin-order-list");
+    showStatus(statusElement, "Henter ordrer …");
+    try {
+      const data = await requestJson("/api/admin/orders");
+      const fragment = document.createDocumentFragment();
+      for (const order of data.orders) {
+        const card = document.createElement("article");
+        card.className = "admin-product";
+        const summary = document.createElement("div");
+        summary.className = "admin-product-summary";
+        const title = document.createElement("h4");
+        title.textContent = order.id;
+        const detail = document.createElement("p");
+        detail.textContent = `${formatPrice(order.total)} · ${order.status} · ${order.fulfillmentStatus}`;
+        const items = document.createElement("p");
+        items.textContent = order.items.map((item) => `${item.name} × ${item.quantity}`).join(", ");
+        summary.append(title, detail, items);
+        card.append(summary);
+        fragment.append(card);
+      }
+      if (!data.orders.length) {
+        const empty = document.createElement("p");
+        empty.className = "empty-product-list";
+        empty.textContent = "Der er ingen ordrer endnu.";
+        fragment.append(empty);
+      }
+      listElement.replaceChildren(fragment);
+      showStatus(statusElement, "");
+    } catch (error) {
+      console.error("Could not load admin orders.", error);
+      showStatus(statusElement, error.message, true);
+    }
   }
 }
 
@@ -492,6 +563,7 @@ newProductButton.addEventListener("click", () => {
 document.querySelector("#cancel-edit").addEventListener("click", closeEditor);
 document.querySelector("#reload-products").addEventListener("click", loadProducts);
 document.querySelector("#reload-metrics").addEventListener("click", loadMetrics);
+document.querySelector("#reload-orders").addEventListener("click", loadOrders);
 document.querySelector("#add-detail").addEventListener("click", () => {
   if (detailList.children.length >= 20) {
     showStatus(formStatus, "Et produkt kan have højst 20 detaljer.", true);
@@ -505,3 +577,4 @@ monthInput.max = currentMonth;
 monthInput.value = currentMonth;
 loadProducts();
 loadMetrics();
+loadOrders();
