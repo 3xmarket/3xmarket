@@ -66,16 +66,13 @@ test("product responses preserve uploaded image URLs and structured details", ()
     description: "Description",
     details_json: '[{"title":"Info","text":"Included"}]',
     active: 1,
-    sort_order: 2,
-    available_stock: 0
+    sort_order: 2
   });
 
   assert.equal(product.price, 12.5);
   assert.equal(product.icon, "/api/images/abc123.webp");
   assert.deepEqual(product.details, [{ title: "Info", text: "Included" }]);
   assert.equal(product.active, true);
-  assert.equal(product.stockCount, 0);
-  assert.equal(product.soldOut, true);
 });
 
 test("admin product creation persists the authoritative price in minor currency units", async () => {

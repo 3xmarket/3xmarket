@@ -56,14 +56,8 @@
         <span>I alt</span>
         <strong id="checkout-total"></strong>
       </div>
-      <p class="checkout-currency-note">Stripe opkræver i EUR. DKK-beløbet omregnes ved kassen efter kursen 7,46038 DKK pr. EUR.</p>
       <p id="checkout-status" class="checkout-status" role="status" hidden></p>
       <div id="checkout-terms" class="checkout-terms">
-        <label class="checkout-email-field" for="checkout-email">
-          Email til betaling
-          <input id="checkout-email" type="email" name="email" maxlength="254"
-            autocomplete="email" required>
-        </label>
         <label class="terms-acceptance" for="accept-terms">
           <input id="accept-terms" type="checkbox">
           <span>Jeg accepterer 3X Markets <a href="terms.html">servicevilkår</a>, og <a href="refund.html">refunderingspolitik.</a>.</span>
@@ -72,23 +66,6 @@
           Betal nu
         </button>
       </div>
-    </section>
-
-    <section id="order-progress" class="checkout-card order-progress" aria-live="polite" hidden>
-      <h2>Din ordre</h2>
-      <p id="order-status" class="checkout-status" role="status"></p>
-      <p id="order-reference-label" class="order-reference" hidden>Ordrenummer: <code id="order-reference"></code></p>
-      <a class="order-support-link" href="support.html">Kontakt support</a>
-      <a id="payment-link" class="button button-primary checkout-pay-button"
-        target="_blank" rel="noopener" hidden>Åbn Stripe-betaling</a>
-      <div id="delivery-warning" class="delivery-warning" hidden>
-        <strong>Vigtigt: Loginoplysningerne vises kun én gang.</strong>
-        <p>Når du vælger at vise dem, slettes de fra lageret og kan ikke gendannes. Kopiér både mail og adgangskode, før du forlader eller genindlæser siden.</p>
-      </div>
-      <button id="reveal-credentials" class="button button-primary" type="button" hidden>
-        Vis loginoplysninger én gang
-      </button>
-      <ul id="delivered-credentials" class="delivered-credentials" hidden></ul>
     </section>
 
     <section id="checkout-empty" class="empty-state checkout-empty" hidden>

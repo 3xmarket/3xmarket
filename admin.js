@@ -6,17 +6,10 @@ const productSearch = document.querySelector("#product-search");
 const formStatus = document.querySelector("#form-status");
 const listStatus = document.querySelector("#list-status");
 const analyticsStatus = document.querySelector("#analytics-status");
-const paymentReviewStatus = document.querySelector("#payment-review-status");
-const paymentReviewList = document.querySelector("#payment-review-list");
 const monthInput = document.querySelector("#metrics-month");
 const imageInput = document.querySelector("#product-image");
 const imagePreview = document.querySelector("#image-preview");
 const detailList = document.querySelector("#product-details");
-const stockEditor = document.querySelector("#stock-editor");
-const stockInput = document.querySelector("#stock-input");
-const stockCount = document.querySelector("#stock-count");
-const stockUploadButton = document.querySelector("#upload-stock");
-const stockStatus = document.querySelector("#stock-status");
 const tabButtons = [...document.querySelectorAll('[role="tab"]')];
 const currentMonth = new Date().toISOString().slice(0, 7);
 let products = [];
@@ -190,7 +183,7 @@ function renderProducts() {
     }
     const state = document.createElement("span");
     state.className = "product-state";
-    state.textContent = `${product.active ? "Synlig" : "Skjult"} · ${product.slug} · ${product.stockCount || 0} på lager`;
+    state.textContent = `${product.active ? "Synlig" : "Skjult"} · ${product.slug}`;
     summary.append(name, price, state);
 
     const actions = document.createElement("div");
@@ -233,10 +226,6 @@ function openNewProduct() {
   currentProduct = null;
   currentImageKey = "";
   detailList.replaceChildren();
-  stockEditor.hidden = true;
-  stockInput.value = "";
-  stockCount.textContent = "0";
-  showStatus(stockStatus, "");
   imageInput.value = "";
   clearPreviewUrl();
   updateImagePreview("");
@@ -255,9 +244,6 @@ function closeEditor() {
   currentProduct = null;
   currentImageKey = "";
   detailList.replaceChildren();
-  stockEditor.hidden = true;
-  stockInput.value = "";
-  showStatus(stockStatus, "");
   imageInput.value = "";
   clearPreviewUrl();
   updateImagePreview("");
@@ -280,10 +266,6 @@ function editProduct(product) {
   document.querySelector("#product-description").value = product.description || "";
   document.querySelector("#product-active").checked = product.active;
   (product.details || []).forEach(createDetailRow);
-  stockEditor.hidden = false;
-  stockInput.value = "";
-  stockCount.textContent = String(product.stockCount || 0);
-  showStatus(stockStatus, "");
   imageInput.value = "";
   clearPreviewUrl();
   updateImagePreview(product.icon || "");
@@ -371,38 +353,6 @@ async function loadMetrics() {
   }
 }
 
-async function loadPaymentReviews() {
-  showStatus(paymentReviewStatus, "Henter ordrer …");
-  try {
-    const result = await requestJson("/api/admin/orders");
-    const fragment = document.createDocumentFragment();
-    result.orders.forEach((order) => {
-      const item = document.createElement("li");
-      item.className = "payment-review-item";
-      const id = document.createElement("strong");
-      id.textContent = order.id;
-      const amount = document.createElement("span");
-      const paymentPrice = new Intl.NumberFormat("da-DK", {
-        style: "currency",
-        currency: order.paymentCurrency
-      }).format(order.paymentTotalMinor / 100);
-      amount.textContent = `${formatPrice(order.totalDkkMinor / 100)} · Betalt ${paymentPrice}`;
-      const created = document.createElement("span");
-      created.textContent = order.createdAt;
-      item.append(id, amount, created);
-      fragment.append(item);
-    });
-    paymentReviewList.replaceChildren(fragment);
-    showStatus(
-      paymentReviewStatus,
-      result.orders.length ? `${result.orders.length} ordre(r) kræver manuel opfølgning.` : "Ingen betalte ordrer kræver manuel opfølgning."
-    );
-  } catch (error) {
-    console.error("Could not load paid orders requiring review.", error);
-    showStatus(paymentReviewStatus, error.message, true);
-  }
-}
-
 async function uploadProductImage(file) {
   const body = new FormData();
   body.append("file", file);
@@ -412,53 +362,6 @@ async function uploadProductImage(file) {
   });
   currentImageKey = response.imageKey;
   return currentImageKey;
-}
-
-function parseStockRows(value) {
-  const lines = value.split(/\r?\n/).filter((line) => line.trim());
-  if (!lines.length) throw new Error("Indsæt mindst ét login, før du uploader.");
-  if (lines.length > 100) throw new Error("Upload højst 100 loginoplysninger ad gangen.");
-
-  return lines.map((line) => {
-    const separator = line.indexOf("\t");
-    if (separator <= 0 || separator === line.length - 1) {
-      throw new Error("Hver linje skal indeholde en mail og adgangskode adskilt af en tabulator.");
-    }
-    return {
-      email: line.slice(0, separator).trim(),
-      password: line.slice(separator + 1)
-    };
-  });
-}
-
-async function uploadProductStock() {
-  if (!currentProduct) return;
-  stockUploadButton.disabled = true;
-  showStatus(stockStatus, "Krypterer og uploader lager …");
-  try {
-    const credentials = parseStockRows(stockInput.value);
-    const result = await requestJson(
-      `/api/admin/products/${encodeURIComponent(currentProduct.slug)}/stock`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ credentials })
-      }
-    );
-    stockInput.value = "";
-    currentProduct.stockCount = result.availableStock;
-    stockCount.textContent = String(result.availableStock);
-    if (await loadProducts()) {
-      showStatus(stockStatus, `${result.uploaded} loginoplysninger blev uploadet.`);
-    } else {
-      showStatus(stockStatus, `${result.uploaded} loginoplysninger blev uploadet, men lageroversigten kunne ikke genindlæses.`, true);
-    }
-  } catch (error) {
-    console.error("Could not upload product stock.", error);
-    showStatus(stockStatus, error.message, true);
-  } finally {
-    stockUploadButton.disabled = false;
-  }
 }
 
 form.addEventListener("submit", async (event) => {
@@ -589,7 +492,6 @@ newProductButton.addEventListener("click", () => {
 document.querySelector("#cancel-edit").addEventListener("click", closeEditor);
 document.querySelector("#reload-products").addEventListener("click", loadProducts);
 document.querySelector("#reload-metrics").addEventListener("click", loadMetrics);
-document.querySelector("#reload-payment-reviews").addEventListener("click", loadPaymentReviews);
 document.querySelector("#add-detail").addEventListener("click", () => {
   if (detailList.children.length >= 20) {
     showStatus(formStatus, "Et produkt kan have højst 20 detaljer.", true);
@@ -597,11 +499,9 @@ document.querySelector("#add-detail").addEventListener("click", () => {
   }
   createDetailRow();
 });
-stockUploadButton.addEventListener("click", uploadProductStock);
 productSearch.addEventListener("input", renderProducts);
 monthInput.addEventListener("change", loadMetrics);
 monthInput.max = currentMonth;
 monthInput.value = currentMonth;
 loadProducts();
 loadMetrics();
-loadPaymentReviews();

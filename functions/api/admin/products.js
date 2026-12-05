@@ -14,16 +14,7 @@ export async function onRequestGet({ request, env }) {
 
   const result = await env.DB.prepare(
     `SELECT slug, name, category, price_minor, compare_at_price_minor, image_key,
-            description, details_json, active, sort_order,
-            (SELECT COUNT(*) FROM product_stock
-             WHERE product_stock.product_slug = products.slug
-               AND (product_stock.reserved_order_id IS NULL
-                      OR (product_stock.reservation_expires_at <= CURRENT_TIMESTAMP
-                          AND EXISTS (
-                            SELECT 1 FROM orders
-                            WHERE orders.id = product_stock.reserved_order_id
-                              AND orders.status = 'pending'
-                          )))) AS available_stock
+            description, details_json, active, sort_order
      FROM products
      ORDER BY sort_order ASC, name COLLATE NOCASE ASC`
   ).all();

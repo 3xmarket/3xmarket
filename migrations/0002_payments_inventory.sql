@@ -1,13 +1,9 @@
-ALTER TABLE orders ADD COLUMN payment_currency TEXT NOT NULL DEFAULT 'EUR'
-  CHECK (payment_currency = 'EUR');
-ALTER TABLE orders ADD COLUMN payment_total_minor INTEGER
-  CHECK (payment_total_minor IS NULL OR payment_total_minor > 0);
+ALTER TABLE orders ADD COLUMN payment_currency TEXT NOT NULL DEFAULT 'EUR';
+ALTER TABLE orders ADD COLUMN payment_total_minor INTEGER;
 ALTER TABLE orders ADD COLUMN callback_nonce_hash TEXT;
 ALTER TABLE orders ADD COLUMN delivery_token_hash TEXT;
 ALTER TABLE orders ADD COLUMN paygate_address TEXT;
 ALTER TABLE orders ADD COLUMN payment_txid TEXT;
-ALTER TABLE orders ADD COLUMN payment_value_coin TEXT;
-ALTER TABLE orders ADD COLUMN payment_coin TEXT;
 ALTER TABLE orders ADD COLUMN fulfillment_status TEXT NOT NULL DEFAULT 'awaiting_payment'
   CHECK (fulfillment_status IN ('awaiting_payment', 'ready', 'delivered', 'needs_review'));
 ALTER TABLE orders ADD COLUMN expires_at TEXT;
@@ -19,9 +15,6 @@ CREATE UNIQUE INDEX orders_callback_nonce
 CREATE UNIQUE INDEX orders_delivery_token
   ON orders (delivery_token_hash)
   WHERE delivery_token_hash IS NOT NULL;
-CREATE UNIQUE INDEX orders_payment_txid
-  ON orders (payment_txid)
-  WHERE payment_txid IS NOT NULL;
 CREATE INDEX orders_pending_expiration
   ON orders (status, expires_at);
 

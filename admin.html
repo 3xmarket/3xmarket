@@ -79,18 +79,6 @@
         </div>
       </div>
 
-      <section class="admin-panel payment-review-panel" aria-labelledby="payment-review-title">
-        <div class="panel-heading">
-          <div>
-            <h3 id="payment-review-title">Betalte ordrer, der kræver handling</h3>
-            <p class="section-description">Ordrer uden fuldt reserveret lager skal gennemgås manuelt.</p>
-          </div>
-          <button id="reload-payment-reviews" class="button button-secondary" type="button">Opdatér</button>
-        </div>
-        <p id="payment-review-status" class="admin-status" role="status" hidden></p>
-        <ul id="payment-review-list" class="payment-review-list"></ul>
-      </section>
-
     </section>
 
     <section id="products-panel" class="tab-panel" role="tabpanel"
@@ -158,19 +146,6 @@
             </div>
             <div id="product-details" class="details-list"></div>
           </div>
-          <section id="stock-editor" class="stock-editor" aria-labelledby="stock-editor-title" hidden>
-            <div class="details-heading">
-              <div>
-                <h4 id="stock-editor-title">Loginlager</h4>
-                <p class="field-help">Tilgængeligt lager: <strong id="stock-count">0</strong></p>
-              </div>
-            </div>
-            <p class="field-help">Indsæt én mail og adgangskode pr. linje, adskilt med en tabulator. Oplysningerne krypteres og kan ikke læses igen efter upload.</p>
-            <label for="stock-input">Mail[TAB]adgangskode</label>
-            <textarea id="stock-input" rows="6" autocomplete="off" spellcheck="false"></textarea>
-            <button id="upload-stock" class="button button-secondary" type="button">Upload loginoplysninger</button>
-            <p id="stock-status" class="admin-status" role="status" hidden></p>
-          </section>
           <img id="image-preview" class="image-preview" alt="Forhåndsvisning af produktfoto" hidden>
           <label class="active-toggle">
             <input id="product-active" name="active" type="checkbox" checked>
